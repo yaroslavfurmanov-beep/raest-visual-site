@@ -89,7 +89,7 @@ function makeCard(front, back, glow) {
   g.add(new THREE.Mesh(bodyGeo, edge));
   const f = new THREE.Mesh(faceGeo, front); f.position.z = FZ; g.add(f);
   const b = new THREE.Mesh(faceGeo, back); b.position.z = -FZ; b.rotation.y = Math.PI; g.add(b);
-  g.userData = { edge, glow };
+  g.userData = { edge, glow, mats: [edge, front, back] };
   return g;
 }
 function spriteTex(stops) {
@@ -116,14 +116,28 @@ const haloTex = spriteTex([[0, 'rgba(240,32,97,.55)'], [0.4, 'rgba(240,32,97,.2)
 const mDef = metalMaps(artFront), mBack = metalMaps(artBack);
 const std = (m) => new THREE.MeshStandardMaterial({ ...m, metalness: 1, roughness: 1, bumpScale: 4.5, envMapIntensity: 1.15 });
 const photoMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0, roughness: 0.42, envMapIntensity: 0.35, emissive: 0xffffff, emissiveIntensity: 0.55 });
-{ // photo: cover-fit into the card ratio, drawn to canvas so it also works from file://
+let photoTex = null, PA = RATIO;
+{ // photo: the whole picture goes to a canvas (works from file://); photoFit() crops it to the card every frame
   const im = new Image();
   im.onload = () => {
-    const [c, x] = cv(), s = Math.max(TW / im.width, TH / im.height), w = im.width * s, h = im.height * s;
-    x.drawImage(im, (TW - w) / 2, (TH - h) / 2, w, h);
-    const t = tex(c, true); photoMat.map = t; photoMat.emissiveMap = t; photoMat.needsUpdate = true;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0);
+    PA = im.width / im.height;
+    const t = tex(c, true); t.matrixAutoUpdate = false; photoTex = t; photoFit(0);
+    photoMat.map = t; photoMat.emissiveMap = t; photoMat.needsUpdate = true; wake = performance.now();
   };
   im.src = photoUrl;
+}
+/* The photo stays upright when the card lies on its side: past 25° of roll the picture turns inside the card towards the nearest
+   quarter turn (done at 65°), always cropped to cover the card, with the crop held on the face. */
+function photoFit(rz) {
+  if (!photoTex) return;
+  let d = (((rz / (Math.PI / 180)) % 360) + 540) % 360 - 180;
+  const a = Math.abs(d), q = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const comp = Math.sign(d) * 90 * (q((a - 25) / 40) + q((a - 115) / 40)) * Math.PI / 180;
+  const cs = Math.cos(comp), sn = Math.sin(comp), wb = CW * Math.abs(cs) + CH * Math.abs(sn), hb = CW * Math.abs(sn) + CH * Math.abs(cs);
+  const hp = Math.max(hb, wb / PA), wp = hp * PA, oy = 0.62 * (1 - hb / hp) / 2;
+  const l11 = cs * CW / wp, l12 = -sn * CH / wp, l21 = sn * CW / hp, l22 = cs * CH / hp;
+  photoTex.matrix.set(l11, l12, 0.5 - (l11 + l12) / 2, l21, l22, 0.5 + oy - (l21 + l22) / 2, 0, 0, 1);
 }
 
 const cards = {
@@ -135,7 +149,7 @@ for (const id of ['b', 'a']) {
   const card = cards[id]; scene.add(card);
   const sh = new THREE.Sprite(new THREE.SpriteMaterial({ map: shadowTex, transparent: true, depthWrite: false, depthTest: false })); sh.renderOrder = -2; scene.add(sh);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); halo.renderOrder = -1; scene.add(halo);
-  rigs[id] = { id, card, sh, halo, keys: [], cur: null, spin: 0, z: id === 'a' ? 70 : 0 };
+  rigs[id] = { id, card, sh, halo, keys: [], cur: null, spin: 0, z: id === 'b' ? 70 : 0 };
 }
 
 /* ---------- optional dust in the air (off unless window.__fx.dust is set) ---------- */
@@ -162,13 +176,13 @@ function measure() {
     raw[id] = secs.map((sec) => {
       const sr = sec.getBoundingClientRect(), top = sr.top + sy, el = sec.querySelector(`.ca[data-card="${id}"]`);
       const glow = sec.dataset.glow !== undefined ? +sec.dataset.glow : (sec.dataset.theme === 'light' ? 0 : 1);
-      const k0 = { k: clamp(top, 0, maxS), glow, vis: false };
+      const k0 = { k: clamp(top, 0, maxS), glow, vis: false, fade: 0 };
       if (!el) return k0;
       const r = el.getBoundingClientRect(); if (!r.height) return k0;
       const cy = r.top + sy + r.height / 2;
       const k = clamp(clamp(cy - VH / 2, top, Math.max(top, top + sr.height - VH)), 0, maxS);
       const rot = (el.dataset.r || '0,0,0').split(',').map(Number);
-      return { k, glow, vis: true, x: r.left + r.width / 2, y: cy - k, h: r.height, rx: rot[0], ry: rot[1], rz: rot[2], spin: +el.dataset.spin || 0 };
+      return { k, glow, vis: true, x: r.left + r.width / 2, y: cy - k, h: r.height, rx: rot[0], ry: rot[1], rz: rot[2], spin: +el.dataset.spin || 0, fade: +el.dataset.fade || 0 };
     });
   }
   for (const id in rigs) {
@@ -193,6 +207,7 @@ function measure() {
     });
     rigs[id].keys = out;
   }
+  const sg = tops.join() + VW + 'x' + VH; if (sg !== laySig) { laySig = sg; poke(); } // the layout moved: wake the scene
 }
 function resize() {
   const dpr = Math.min(devicePixelRatio || 1, mobile() ? 1.5 : 2);
@@ -205,7 +220,7 @@ function resize() {
 addEventListener('resize', resize);
 setInterval(measure, 700); // fonts, accordions and sliders can move anchors
 
-const P = ['x', 'y', 'h', 'rx', 'ry', 'rz', 'spin'];
+const P = ['x', 'y', 'h', 'rx', 'ry', 'rz', 'spin', 'fade'];
 function target(rig, s) {
   const ks = rig.keys; let i = 0;
   while (i < ks.length - 2 && s >= ks[i + 1].k) i++;
@@ -222,11 +237,26 @@ let mx = 0, my = 0, pmx = 0, pmy = 0, last = performance.now(), vel = 0, lastS =
 if (matchMedia('(hover:hover)').matches) addEventListener('pointermove', (e) => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, { passive: true });
 const D = Math.PI / 180, HIDE = 0.4, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 let single = null, flip = null;
+/* Sleep: 1.5 s after the last scroll, pointer move or layout change the idle sway fades out and the scene stops drawing.
+   Anything that moves the card (scroll, pointer, resize, a spinning anchor, a flip) wakes it at once. */
+let wake = performance.now(), idleK = 1, asleep = false, laySig = '';
+const poke = () => { wake = performance.now(); };
+/* Project cover on card "a": every frame the four corners of its face go to api.onCover(quad, alpha) as screen points (TL, TR, BR, BL
+   of a landscape picture), and the page keeps a flat picture or video glued to the face. flipCover() turns the card over once (the page swaps the cover half-way). */
+const COV = [[RATIO / 2, 0.5], [RATIO / 2, -0.5], [-RATIO / 2, -0.5], [-RATIO / 2, 0.5]], cvV = new THREE.Vector3(), cvN = new THREE.Vector3();
+let kick = null, covOn = false;
+const api = { rigs, measure: () => measure(), renderer, onCover: null, flipCover: (dir) => { kick = { t: 0, dir: dir < 0 ? -1 : 1 }; poke(); } };
+['scroll', 'pointermove', 'touchstart', 'resize'].forEach((ev) => addEventListener(ev, poke, { passive: true }));
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
   const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
   const s = scrollY, f = 1 - Math.exp(-dt * 7.5);
+  const spinning = (rigs.a.cur && rigs.a.cur.spin > 0.01) || (rigs.b.cur && rigs.b.cur.spin > 0.01);
+  if (kick) { kick.t += dt / 0.95; rigs.a.kick = kick.dir * Math.PI * 2 * ease(Math.min(1, kick.t)); if (kick.t >= 1) { kick = null; rigs.a.kick = 0; } }
+  const busy = now - wake < 1500 || !!flip || !!kick || spinning || s !== lastS;
+  idleK = lerp(idleK, busy ? 1 : 0, 1 - Math.exp(-dt * (busy ? 6 : 2.2)));
+  if (!busy && idleK < 0.004) { if (asleep) return; asleep = true; } else asleep = false;
   vel = lerp(vel, (s - lastS) / Math.max(dt, 0.001), 0.15); lastS = s;
   pmx = lerp(pmx, mx, f * 0.6); pmy = lerp(pmy, my, f * 0.6);
   let dark = 0;
@@ -241,10 +271,10 @@ function frame(now) {
     if (c.spin < 0.999) rig.spin = lerp(rig.spin, Math.round(rig.spin / (Math.PI * 2)) * Math.PI * 2, (1 - c.spin) * 0.08);
     const ph = id === 'a' ? 0 : 1.7;
     rig.pose = {
-      x: c.x - VW / 2, y: VH / 2 - c.y + Math.sin(time * 0.9 + ph) * c.h * 0.012, z: rig.z + c.lift * 160, h: c.h,
-      rx: (c.rx + pmy * 9 + clamp(vel * 0.004, -14, 14)) * D + Math.sin(time * 0.7 + ph) * 0.035,
-      ry: (c.ry + pmx * 12) * D + rig.spin + Math.sin(time * 0.55 + ph) * 0.05,
-      rz: c.rz * D, dark: c.dark
+      x: c.x - VW / 2, y: VH / 2 - c.y + Math.sin(time * 0.9 + ph) * c.h * 0.012 * idleK, z: rig.z + c.lift * 160, h: c.h,
+      rx: (c.rx + pmy * 9 + clamp(vel * 0.004, -14, 14)) * D + Math.sin(time * 0.7 + ph) * 0.035 * idleK,
+      ry: (c.ry + pmx * 12) * D + rig.spin + Math.sin(time * 0.55 + ph) * 0.05 * idleK + (rig.kick || 0),
+      rz: c.rz * D, dark: c.dark, fade: c.fade
     };
   }
   // 2) who is on screen. Two cards show only in blocks that have anchors for both (first screen, form).
@@ -269,7 +299,7 @@ function frame(now) {
   }
   if (flip) { flip.f += dt / 0.85; single = flip.f >= 0.5 ? flip.to : flip.from; if (flip.f >= 1) flip = null; }
   const over = (exch || !!flip) && !!single, mix = ease(u);
-  let wa = 0, wb = 0;
+  let wa = 0, wb = 0, covShown = false;
   for (const id in rigs) {
     const rig = rigs[id], p = rig.pose, o = rigs[id === 'a' ? 'b' : 'a'].pose, g = rig.card;
     if (!p) continue;
@@ -285,17 +315,29 @@ function frame(now) {
       g.visible = v > 0.015;
     }
     if (id === 'a') wa = w; else wb = w;
+    // data-fade anchors: how far the project cover has come up on the card (the page lays the cover over the card's face, see onCover)
+    const fd = sm((p.fade - 0.5) / 0.45); rig.fd = fd;
     rig.sh.visible = rig.halo.visible = g.visible;
+    // the accent light follows its target slowly (about a second), so it fades in instead of snapping on at a coloured block
+    const dkT = m('dark'); rig.dk = rig.dk === undefined ? dkT : lerp(rig.dk, dkT, 1 - Math.exp(-dt * 1.7));
     if (!g.visible) continue;
     const h = m('h') * lerp(0.965, 1, v), px = m('x') + side * Math.sin(Math.PI * w) * m('h') * 0.5, py = m('y'), pz = m('z') - w * 26;
     g.position.set(px, py, pz); g.scale.setScalar(h);
     g.rotation.set(m('rx'), m('ry') + turn, m('rz'));
-    const dk = m('dark'), light = 1 - dk;
+    if (id === 'b') photoFit(m('rz'));
+    if (id === 'a' && fd > 0.004 && api.onCover) {
+      g.updateMatrixWorld(); const q = [];
+      for (const c of COV) { cvV.set(c[0], c[1], FZ).applyMatrix4(g.matrixWorld).project(camera); q.push((cvV.x + 1) / 2 * VW, (1 - cvV.y) / 2 * VH); }
+      cvN.set(0, 0, 1).transformDirection(g.matrixWorld); cvV.copy(camera.position).sub(g.position);
+      api.onCover(q, cvN.dot(cvV) > 0 ? fd : 0); covShown = true; covOn = true;
+    }
+    const dk = rig.dk, light = 1 - dk;
     rig.sh.position.set(px + h * 0.1, py - h * 0.09, pz - 40); rig.sh.scale.set(h * 1.55, h * 1.75, 1); rig.sh.material.opacity = 0.2 * light * v;
     rig.halo.position.set(px, py, pz - 20); rig.halo.scale.set(h * 1.6, h * 1.8, 1); rig.halo.material.opacity = dk * g.userData.glow * v;
-    g.userData.edge.emissiveIntensity = dk * g.userData.glow * 1.6;
+    g.userData.edge.emissiveIntensity = Math.pow(dk, 1.6) * g.userData.glow * 1.6;
     dark = Math.max(dark, dk * v);
   }
+  if (covOn && !covShown) { covOn = false; if (api.onCover) api.onCover(null, 0); }
   dust.visible = !!(window.__fx && window.__fx.dust);
   if (dust.visible) {
     const mid = s + VH / 2, band = bands.find((b) => mid >= b[0] && mid < b[1]); bgDark = lerp(bgDark, band ? band[2] : 0, f * 0.5);
@@ -304,11 +346,12 @@ function frame(now) {
     dust.rotation.y = Math.sin(time * 0.07) * 0.25 + pmx * 0.12; dust.rotation.x = pmy * 0.08;
     dust.children.forEach((p) => { p.material.color.setRGB(lerp(0.2, 1, bgDark), lerp(0.2, 0.9, bgDark), lerp(0.22, 0.94, bgDark)); p.material.opacity = p.userData.op * lerp(0.8, 1.5, bgDark); });
   }
-  rim.intensity = 0.35 + dark * 5.8; rim2.intensity = dark * 2.2; key.intensity = 2.2 - dark * 1.1; fill.intensity = 0.5 - dark * 0.3;
+  const dg = Math.pow(dark, 1.8); // light intensity is not perceived linearly: this keeps the rise even from start to end
+  rim.intensity = 0.35 + dg * 5.8; rim2.intensity = dg * 2.2; key.intensity = 2.2 - dark * 1.1; fill.intensity = 0.5 - dark * 0.3;
   if ('environmentIntensity' in scene) scene.environmentIntensity = 1 - dark * 0.45;
   photoMat.emissiveIntensity = 0.35 + dark * 0.45;
   // back layer first, then the front card on a clean depth buffer
-  const back = wa > 0.5 && wa >= wb ? 'a' : 'b', front = back === 'a' ? 'b' : 'a', vis = {};
+  const back = wb > 0.5 && wb >= wa ? 'b' : 'a', front = back === 'a' ? 'b' : 'a', vis = {};
   for (const id in rigs) vis[id] = [rigs[id].card.visible, rigs[id].sh.visible, rigs[id].halo.visible];
   const show = (id, on) => { const r = rigs[id]; r.card.visible = on && vis[id][0]; r.sh.visible = on && vis[id][1]; r.halo.visible = on && vis[id][2]; };
   const dv = dust.visible;
@@ -320,4 +363,4 @@ resize();
 requestAnimationFrame((t) => { last = t; frame(t); document.documentElement.classList.add('has3d'); });
 addEventListener('load', measure);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-window.__card = { rigs, measure, renderer };
+window.__card = api;

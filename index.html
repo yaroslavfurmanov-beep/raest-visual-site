@@ -61,7 +61,7 @@
       <div><a href="#services">services&amp;price</a><a href="#process">process</a><a href="#portfolio">portfolio</a></div>
     </nav>
     <div class="hdr__act">
-      <span class="pill pill--sm">en</span>
+      <span class="pill">en</span>
       <a class="pill pill--dark" href="#contact"><svg class="ic"><use href="#i-send"/></svg>direct contact</a>
     </div>
     <button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><i></i><i></i></button>
@@ -92,14 +92,14 @@
 <!-- ============ 1. HERO ============ -->
 <section class="sec sec--light hero" id="hero" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="b" data-r="6,22,-14" style="--x:25.9;--y:30.5;--h:38"></div>
-    <div class="ca" data-card="a" data-r="-4,-18,11" style="--x:43.7;--y:48.6;--h:38"></div>
-    <!-- lightweight stand-ins shown until the 3D card is ready -->
+    <div class="ca" data-card="b" data-r="4,8,-99" style="--x:60.6;--y:41.9;--h:36"></div>
+    <div class="ca" data-card="a" data-r="-3,-10,105" style="--x:80.5;--y:43.6;--h:36"></div>
+    <!-- project cards on a slow ring behind the main cards. They are built in js/main.js from the CASES list (field img); grey stand-ins while img is empty -->
+    <div class="hero__bg" aria-hidden="true"><div class="pcr"><div class="pcr__r" id="pcr"></div></div></div>
 
     <h1 class="h90 hero__h">
-      <span class="ln hero__h1"><i>one man</i></span>
-      <span class="ln hero__h2"><i>marketing</i></span>
-      <span class="ln hero__h2"><i>studio</i></span>
+      <span class="ln"><i>one man</i></span>
+      <span class="ln"><i>marketing <br class="m-only">studio</i></span>
     </h1>
     <ul class="hero__list h32" data-rv>
       <li><span>advertising</span><span>landings</span></li>
@@ -107,6 +107,7 @@
       <li><span>design</span><span>development</span></li>
       <li class="c"><span>in 14 days</span></li>
     </ul>
+    <p class="hero__p t14" data-rv>Design, development, analytics and launch in one pair of hands. First I find out why you need a website and how many leads it should bring, and after launch we check the numbers together.</p>
     <div class="hero__btns" data-rv>
       <a class="pill pill--dark pill--w" href="#portfolio"><svg class="ic"><use href="#i-eye"/></svg>portfolio</a>
       <a class="pill pill--w" href="#process"><svg class="ic"><use href="#i-process"/></svg>process</a>
@@ -145,7 +146,7 @@
 <!-- ============ 3. SERVICES ============ -->
 <section class="sec sec--light services" id="services" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="0,360,0" style="--x:72;--y:55;--h:38"></div>
+    <div class="ca" data-card="a" data-r="0,0,0" style="--x:72;--y:55;--h:38"></div>
 
     <h2 class="h90 c services__h"><span class="ln"><i>so, how i can</i></span><span class="ln"><i>improve your</i></span><span class="ln"><i>conversion</i></span></h2>
     <div class="services__col services__col--l">
@@ -164,7 +165,7 @@
 <!-- ============ 4. PACKAGES ============ -->
 <section class="sec sec--light packs" id="packages" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="-58,380,8" style="--x:120;--y:14;--h:26"></div>
+    <div class="ca" data-card="a" data-r="-58,20,8" style="--x:120;--y:14;--h:26"></div>
 
     <h2 class="h90 c packs__h"><span class="ln"><i>or you can choose</i></span><span class="ln"><i>package solutions</i></span></h2>
     <div class="packs__grid">
@@ -208,29 +209,29 @@
 <!-- ============ 5. PORTFOLIO ============ -->
 <section class="sec sec--light folio" id="portfolio" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="-18,395,-32" style="--x:19;--y:23;--h:30"></div>
+    <!-- the card flies here, lies down and its face becomes the cover of the project (data-fade): picture or video from CASES in js/main.js, kept on the card by the page -->
+    <div class="ca" data-card="a" data-r="-55.6,-19.4,71.5" data-fade="1" style="--x:64.1;--y:48.65;--h:75.1"></div>
 
-    <h2 class="h90 folio__h"><span class="ln"><i>a vision that</i></span><span class="ln"><i>is already</i></span><span class="ln"><i>yielding results</i></span></h2>
+    <h2 class="h90 folio__h"><span class="ln"><i>a vision that <br class="m-only">is already</i></span><span class="ln"><i>yielding results</i></span></h2>
     <div class="folio__filter" data-rv role="tablist">
       <button class="pill pill--dark is-on" data-f="all">all</button>
       <button class="pill pill--w" data-f="packages">packages</button>
       <button class="pill pill--w" data-f="design">design</button>
       <button class="pill pill--w" data-f="development">development</button>
     </div>
-    <div class="folio__row" data-rv>
-      <div class="folio__side folio__side--prev ph" id="folioPrev"></div>
-      <div class="folio__main ph" id="folioMain"></div>
-      <div class="folio__txt t14">
-        <h3 id="folioT">landing<br>for handyman</h3>
-        <p id="folioD">I created a website<br>and an Instagram content<br>management system for BFIX</p>
-        <p class="mute" id="folioTags">rebranding<br>content<br>website</p>
-      </div>
-      <div class="folio__side folio__side--next ph" id="folioNext"></div>
-    </div>
+    <!-- project pictures: the current one in the middle, blurred neighbours at the sides (filled by js/main.js from CASES) -->
+    <div class="pjs" id="pjs"></div>
+    <h3 class="h90 folio__t" data-rv id="folioT">bfix automated<br>sales funnel</h3>
     <div class="ctr folio__ctr" data-rv>
       <span class="ctr__n"><b id="folioN">01</b> <i>- <span id="folioTot">04</span></i></span>
       <button class="pill pill--arr" id="folioL" aria-label="Previous"><svg><use href="#i-arrL"/></svg></button>
       <button class="pill pill--arr pill--dark" id="folioR" aria-label="Next"><svg><use href="#i-arr"/></svg></button>
+    </div>
+    <div class="folio__info" data-rv>
+      <b class="h48 folio__cat" id="folioCat">package solution</b>
+      <div class="folio__meta t14"><span>time<b id="folioTime">10 days</b></span><span>price<b id="folioPrice">1000$</b></span></div>
+      <p class="t14" id="folioD">I created a website and an Instagram content management system for BFIX</p>
+      <a class="pill pill--dark pill--w" href="#" id="folioBtn"><svg class="ic"><use href="#i-eye"/></svg>full project</a>
     </div>
   </div>
 </section>
@@ -238,7 +239,7 @@
 <!-- ============ 6. PROCESS ============ -->
 <section class="sec sec--light proc" id="process" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="18,430,-24" style="--x:5;--y:52;--h:44"></div>
+    <div class="ca" data-card="a" data-r="18,70,-24" style="--x:5;--y:52;--h:44"></div>
 
     <h2 class="h84 c proc__h"><span class="ln"><i>what</i></span><span class="ln"><i>sort</i></span><span class="ln"><i>of process</i></span><span class="ln"><i>can you</i></span><span class="ln"><i>expect</i></span></h2>
     <p class="t14 c proc__sub" data-rv>using the example<br>of creating a landing</p>
@@ -259,7 +260,7 @@
 <!-- ============ 7. REVIEWS ============ -->
 <section class="sec sec--light revs" id="reviews" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="10,470,-80" style="--x:156;--y:68;--h:30"></div>
+    <div class="ca" data-card="a" data-r="10,110,-80" style="--x:156;--y:68;--h:30"></div>
 
     <h2 class="h90 revs__h"><span class="ln"><i>they had the same</i></span><span class="ln"><i>doubts you have now</i></span></h2>
     <p class="t14 revs__note" data-rv>Every review links<br>to the person who<br>wrote it</p>
@@ -277,7 +278,7 @@
 <section class="sec sec--pink contact" id="contact" data-theme="pink">
   <div class="gbg gbg--pink" aria-hidden="true"></div>
   <div class="stage">
-    <div class="ca" data-card="a" data-r="8,545,-16" style="--x:9;--y:60;--h:46"></div>
+    <div class="ca" data-card="a" data-r="8,185,-16" style="--x:9;--y:60;--h:46"></div>
     <div class="ca" data-card="b" data-r="-6,-25,14" style="--x:135;--y:27;--h:40"></div>
 
     <!-- DRAFT heading (layout repeated the reviews heading here) -->
@@ -305,7 +306,7 @@
 <!-- ============ 9. FAQ ============ -->
 <section class="sec sec--light faq" id="faq" data-theme="light">
   <div class="stage">
-    <div class="ca" data-card="a" data-r="-62,720,90" style="--x:43.5;--y:55;--h:46"></div>
+    <div class="ca" data-card="a" data-r="-62,360,90" style="--x:43.5;--y:55;--h:46"></div>
 
     <h2 class="h84 c faq__h"><span class="ln"><i>the things</i></span><span class="ln"><i>you’re</i></span><span class="ln"><i>probably</i></span><span class="ln"><i>wondering</i></span></h2>
     <!-- DRAFT answers: the layout has questions only -->
@@ -324,10 +325,10 @@
 </main>
 
 <!-- ============ FOOTER ============ -->
-<footer class="sec sec--dark ftr" id="footer" data-theme="dark">
+<footer class="sec sec--dark ftr" id="footer" data-theme="dark" data-glow="0">
   <div class="gbg" aria-hidden="true"></div>
   <div class="stage">
-    <div class="ca" data-card="a" data-r="-48,720,-3" style="--x:89;--y:13;--h:42"></div>
+    <div class="ca" data-card="a" data-r="-48,360,-3" style="--x:89;--y:13;--h:42"></div>
 
     <nav class="ftr__nav h42" data-rv>
       <div class="l"><a href="#about">about me</a><a href="#reviews">reviews</a><a href="#faq">faq</a></div>
